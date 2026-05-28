@@ -1,0 +1,102 @@
+Part 1: Log Analysis Answers
+
+1.	Which IP has the highest number of failed attempts?
+-	It's 203.0.113.50 takes the top spot with 4 failed attempts.
+
+2.	How many total failed login attempts are there?
+-	10 total failed attempts.
+
+3. Which IP successfully logged in?
+-	192.168.1.5 (at 09:02:00) and 203.0.113.50 (at 09:03:00) both logged in successfully.
+
+4.	Did the attacker succeed after multiple failures? (Yes/No + Evidence)
+-	Yes. The public IP 203.0.113.50 logged 4 consecutive failures targeting root between 09:02:10 and 09:02:25. Exactly 35 seconds later (09:03:00), a 5th connection from the same IP was logged as Accepted password for root.
+
+5.	Which IP is the most suspicious and why?
+-	203.0.113.50 is the most critical threat. 203.0.113.50 is an external public IP that successfully breached the system's most sensitive account (root).
+
+
+
+Part 2: SOC Incident Report
+
+INCIDENT REPORT
+Incident ID: INC-2026-0413
+Severity: CRITICAL
+Status: Escaled to Tier 2 / Incident Response
+
+1. Executive Summary
+On April 13, the authentication logs captured a distributed automated password-guessing campaign targeting administrative privileges.
+A total of 10 failed attempts were logged across three source IPs. The incident escalated to a critical breach when an external
+public IP successfully authenticated as the root user.
+
+Source IP	Type	Failed Attempts	Successful Logins	Target Users
+
+192.168.1.10	Internal Private	3	0	root, admin
+10.0.0.5	Internal Private	3	0	root
+203.0.113.50	External Public	4	1	root
+
+2. Threat Actor Breakdown
+Authentication logs reveal three distinct threat actors targeting administrative accounts.
+Internal hosts 192.168.1.10 and 10.0.0.5 each generated 3 failed attempts targeting root and admin users.
+The critical escalation came from external public IP 203.0.113.50, which logged 4 failed attempts against
+the root account before successfully gaining access on its 5th attempt.
+
+3. Evidence of Compromise
+Attacker IP: 203.0.113.50
+
+Log Sequence:
+Apr 13 09:02:10 server sshd[1028]: Failed password for root from 203.0.113.50 port 7788 ssh2
+Apr 13 09:02:15 server sshd[1029]: Failed password for root from 203.0.113.50 port 7789 ssh2
+Apr 13 09:02:20 server sshd[1030]: Failed password for root from 203.0.113.50 port 7790 ssh2
+Apr 13 09:02:25 server sshd[1031]: Failed password for root from 203.0.113.50 port 7791 ssh2
+Apr 13 09:03:00 server sshd[1032]: Accepted password for root from 203.0.113.50 port 8800 ssh2
+
+4.	Conclusion
+System Status: COMPROMISED (Critical)
+The log entry at `09:03:00` confirms that the attacker bypassed authentication.
+Because the attacker gained `root` access, they have full system execution capabilities.
+Immediate containment steps must include isolating the host from the network, revoking current active SSH sessions,
+and forcing a credential reset.
+
+5.	Learning Outcome (What They Really Did)
+The attacker conducted a Brute-Force Attack. Every failure generated a new sequential source port (e.g., port 7788 to 7789),
+proving that the tool dropped the network socket after a failure and immediately opened a new connection to
+attempt the next password in its list. The tool maintained a tight 5-second interval between attempts to avoid flooding
+the socket buffers, ultimately running into the correct password on the fifth attempt.
+
+Bonus Challenge
+
+1. Only show attackers targeting root user
+grep "Failed password for root" auth.log
+
+2. Find attack time pattern
+To strip out just the execution times of the failures:
+grep "Failed password" auth.log | cut -d ' ' -f 3
+
+Output Pattern:
+09:00:01
+09:00:05
+09:00:10
+09:01:15
+09:01:20
+09:01:25
+09:02:10
+09:02:15
+09:02:20
+09:02:25
+
+Pattern Analysis: The internal attackers (192.168.1.10 and 10.0.0.5) fired every 4 to 5 seconds in short consecutive of 3.
+The external actor (203.0.113.50) mirrored this exact behavior, firing exactly every 5 seconds over a 15-second block
+before pausing and attempting the successful login.
+
+3. Create a top 3 attackers list
+This pipeline isolates the IP address column from the failure logs, counts unique entries, and orders them by frequency:
+grep "Failed password" auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -nr | head -n 3
+
+Output:
+
+   4 203.0.113.50
+   3 192.168.1.10
+   3 10.0.0.5
+
+
