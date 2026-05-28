@@ -1,0 +1,21 @@
+=== SOC FLAG REPORT ===
+
+Name: Ayatullah Bin Edris M. Mama
+Cyber Handle: Dr3vm
+Score: 3/10
+Rating: Trainee
+
+=== USER ANSWERS ===
+Q1: auth.log
+Q2: 10
+Q3: 192.168.1.10 10.0.0.5 203.0.113.50
+Q4: 203.0.113.50
+Q5: 203.0.113.50
+Q6: Yes
+Q7: #FLAG{entry_point_identified}
+Q8: #FLAG{entry_point_identified}
+Q9: 203.0.113.50
+Q10: FLAG{203.0.113.50-10-203.0.113.50}
+
+=== RESULT ===
+Status: TRAINING REQUIRED
